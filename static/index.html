@@ -79,6 +79,20 @@ button{font:inherit;color:inherit}
   font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;
 }
 
+/* Return to the directory board. Hidden until there is a conversation to leave —
+   an inert control on the opening screen is just noise. */
+.home{
+  display:none;align-items:center;gap:7px;margin-left:16px;
+  background:none;border:1px solid var(--line);border-radius:2px;
+  padding:6px 11px;cursor:pointer;color:var(--ink-2);
+  font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;font-weight:600;
+  transition:background .14s,border-color .14s,color .14s;
+}
+.home.is-visible{display:inline-flex}
+.home:hover{background:var(--paper);border-color:var(--way-blue);color:var(--way-blue)}
+.home:focus-visible{outline:2px solid var(--way-blue);outline-offset:2px}
+.home__arrow{font-size:13px;line-height:1;transform:translateY(-.5px)}
+
 /* ── Shell ──────────────────────────────────────────────────────────────── */
 .shell{
   display:grid;grid-template-columns:minmax(0,1fr) var(--rail);
@@ -286,6 +300,9 @@ textarea:focus{outline:2px solid var(--way-blue);outline-offset:-1px;background:
     <span class="brand__mark">CareGuide AI</span>
     <span class="brand__org">CareConnect Health</span>
   </div>
+  <button class="home" id="home" type="button" title="Return to the directory and start a new question">
+    <span class="home__arrow" aria-hidden="true">&#8592;</span> Directory
+  </button>
   <button class="railtoggle" id="railtoggle" aria-expanded="false">How it works</button>
   <div class="disclosure">AI assistant · not a clinician</div>
 </header>
@@ -509,7 +526,9 @@ let busy = false;
 async function ask(text){
   if (busy || !text.trim()) return;
   busy = true; send.disabled = true;
-  const board = $('#board'); if (board) board.remove();
+  // hidden, not removed — the Directory button brings it back
+  $('#board').hidden = true;
+  $('#home').classList.add('is-visible');
 
   const turn = addAsk(text);
   const thinking = addThinking(turn);
@@ -551,6 +570,33 @@ input.addEventListener('input', () => {
   input.style.height = 'auto';
   input.style.height = Math.min(input.scrollHeight, 150) + 'px';
 });
+
+/* Directory button — clear the conversation and return to the opening board.
+   The rail's opening copy is captured at boot so it can be restored verbatim. */
+const RAIL_INITIAL = {
+  flags:   $('#flags').innerHTML,
+  sources: $('#sources').innerHTML,
+  audit:   $('#audit').innerHTML
+};
+
+function goHome(){
+  if (busy) return;                                   // don't clear mid-answer
+  document.querySelectorAll('.turn').forEach(t => t.remove());
+  $('#board').hidden = false;
+  $('#flags').innerHTML   = RAIL_INITIAL.flags;
+  $('#sources').innerHTML = RAIL_INITIAL.sources;
+  $('#audit').innerHTML   = RAIL_INITIAL.audit;
+  $('#home').classList.remove('is-visible');
+  $('#rail').classList.remove('is-open');
+  $('#railtoggle').setAttribute('aria-expanded', 'false');
+  // drop ?q= so a refresh doesn't silently re-ask the demo question
+  if (location.search) history.replaceState(null, '', location.pathname);
+  input.value = ''; input.style.height = 'auto';
+  scroll.scrollTop = 0;
+  input.focus();
+}
+
+$('#home').addEventListener('click', goHome);
 
 $('#railtoggle').addEventListener('click', () => {
   const rail = $('#rail'), open = rail.classList.toggle('is-open');
